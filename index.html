@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="ru" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>МедПриём — Информационная система управления приёмами (ТЗ.06130100.П-25-73б.12.12.26)</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Плавные переходы */
+        .transition-theme {
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+        /* Стили для печати расписания врача (ФТ-11) */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #cbd5e1 !important;
+                padding: 6px 10px !important;
+                color: #000000 !important;
+                background: #ffffff !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-theme">
+
+    <!-- Контейнер всплывающих уведомлений (ФТ-10) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"></div>
+
+    <!-- Модальное окно подтверждения действия (без window.confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-start gap-3">
+                <div id="confirm-icon" class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </div>
+                <div class="flex-1">
+                    <h3 id="confirm-title" class="text-lg font-semibold text-slate-900 dark:text-white">Подтверждение</h3>
+                    <p id="confirm-message" class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">Вы уверены?</p>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Отмена</button>
+                <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">Подтвердить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ЭКРАН АВТОРИЗАЦИИ И РЕГИСТРАЦИИ ПАЦИЕНТА (Раздел 4.6 ТЗ)               -->
+    <!-- ===================================================================== -->
+    <div id="auth-screen" class="flex-1 flex flex-col justify-center items-center p-4 sm:p-6">
+        <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+            
+            <!-- Левая панель: Информация о системе и Демо-вход -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-sky-600 via-sky-700 to-teal-700 text-white p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h1 class="text-xl font-bold tracking-tight">МедПриём</h1>
+                                <p class="text-xs text-sky-100">ИС «Менеджер медицинских приёмов»</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleTheme()" title="Переключить тему" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 transition">
+                            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                            <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                        </button>
+                    </div>
+
+                    <p class="mt-5 text-sm text-sky-50 leading-relaxed">
+                        Автоматизация ведения списка врачей и пациентов, планирования времени приёма (слоты по 30 мин, 09:00–17:00) и контроля расписания.
+                    </p>
+
+                    <!-- Быстрый демо-вход в 1 клик -->
+                    <div class="mt-6">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-sky-200 mb-3">Быстрый демо-вход (в 1 клик):</p>
+                        <div class="grid grid-cols-1 gap-2">
+                            <button type="button" onclick="demoLogin('doctor')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition flex items-center justify-between group">
+                                <div>
+                                    <div class="text-sm font-semibold">Врач (Личный кабинет)</div>
+                                    <div class="text-xs text-sky-100">Смирнова Е.В. (Терапевт) • doc1 / 1234</div>
+                                </div>
+                                <span class="text-xs bg-white/20 px-2 py-1 rounded-lg group-hover:translate-x-0.5 transition">Войти →</span>
+                            </button>
+                            <button type="button" onclick="demoLogin('registrar')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition flex items-center justify-between group">
+                                <div>
+                                    <div class="text-sm font-semibold">Регистратор</div>
+                                    <div class="text-xs text-sky-100">Запись, пациенты, расписание • reg / 1234</div>
+                                </div>
+                                <span class="text-xs bg-white/20 px-2 py-1 rounded-lg group-hover:translate-x-0.5 transition">Войти →</span>
+                            </button>
+                            <button type="button" onclick="demoLogin('admin')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition flex items-center justify-between group">
+                                <div>
+                                    <div class="text-sm font-semibold">Администратор</div>
+                                    <div class="text-xs text-sky-100">Полный доступ, врачи, бэкапы • admin / admin</div>
+                                </div>
+                                <span class="text-xs bg-white/20 px-2 py-1 rounded-lg group-hover:translate-x-0.5 transition">Войти →</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-white/15 text-[11px] text-sky-100/90 space-y-1">
+                    <div>Код документа: ТЗ.06130100.П-25-73б.12.12.26 (Вариант № 12)</div>
+                    <div>Пароли хранятся в хешированном виде (SHA-256). Автовыход при бездействии 15 мин.</div>
+                </div>
+            </div>
+
+            <!-- Правая панель: Форма входа -->
+            <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
+                <!-- Форма входа -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Авторизация</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Введите логин и пароль для доступа к личному кабинету</p>
+                    </div>
+
+                    <div id="login-error" class="hidden p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-medium"></div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Логин</label>
+                        <input id="login-username" type="text" autocomplete="username" placeholder="Например: doc1, reg, admin" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Пароль</label>
+                        <input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold shadow-md shadow-sky-600/20 transition">
+                        Войти в личный кабинет
+                    </button>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        <strong class="text-slate-800 dark:text-slate-200">Защита персональных данных:</strong> обработка персональных данных осуществляется в соответствии с Федеральным законом № 152-ФЗ «О персональных данных». Учётные данные защищены криптографическим хешированием.
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ОСНОВНОЙ РАБОЧИЙ ИНТЕРФЕЙС ПРИЛОЖЕНИЯ (ЛИЧНЫЕ КАБИНЕТЫ)               -->
+    <!-- ===================================================================== -->
+    <div id="app-screen" class="hidden flex-1 flex flex-col">
+        
+        <!-- Верхняя навигационная панель (Шапка) -->
+        <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <!-- Логотип и роль -->
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    </div>
+                    <div class="truncate">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight">МедПриём</span>
+                            <span id="header-role-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300">Роль</span>
+                        </div>
+                        <p id="header-user-name" class="text-xs text-slate-500 dark:text-slate-400 truncate">Пользователь</p>
+                    </div>
+                </div>
+
+                <!-- Правая часть шапки: Таймер сессии (15 мин), Тема, Выход -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <!-- Индикатор автозавершения сеанса (п. 4.6 ТЗ: 15 минут) -->
+                    <div title="Автоматическое завершение сеанса при бездействии 15 минут (п. 4.6 ТЗ)" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
+                        <svg class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Сессия:</span>
+                        <span id="session-timer-display" class="font-mono font-semibold text-slate-900 dark:text-white">15:00</span>
+                    </div>
+
+                    <!-- Переключатель тёмной/светлой темы -->
+                    <button onclick="toggleTheme()" title="Переключить тему оформления" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+                        <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    </button>
+
+                    <!-- Кнопка Выйти -->
+                    <button onclick="logout('Вы вышли из системы.')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-sm font-semibold border border-rose-200/70 dark:border-rose-800/70 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        <span>Выйти</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Вкладки навигации (формируются динамически под роль пользователя) -->
+            <div class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50">
+                <nav id="main-nav-tabs" class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1.5 overflow-x-auto py-2 no-scrollbar"></nav>
+            </div>
+        </header>
+
+        <!-- Основная рабочая область -->
+        <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 print-container"></main>
+
+        <!-- Подвал -->
+        <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 px-4 sm:px-6 text-xs text-slate-500 dark:text-slate-400 no-print">
+            <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div>ИС «Менеджер медицинских приёмов» («МедПриём») • ТЗ.06130100.П-25-73б.12.12.26 (Вариант № 12)</div>
+                <div>Рабочие часы приёма: 09:00 – 17:00 (слоты по 30 минут) • Хранение данных: localStorage (UTF-8 / ISO 8601)</div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ЛОГИКА ПРИЛОЖЕНИЯ (JavaScript)                                        -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * КОНСТАНТЫ И КОНФИГУРАЦИЯ СИСТЕМЫ ПО ТЗ
+         * - Рабочее время: 09:00 до 17:00, продолжительность слота 30 минут (16 слотов в день) — п. 4.1.4 ТЗ
+         * - Таймаут бездействия: 15 минут (900 секунд) — п. 4.6 ТЗ
+         */
+        const STORAGE_KEYS = {
+            DOCTORS: 'medpriem_doctors_v1',
+            PATIENTS: 'medpriem_patients_v1',
+            APPOINTMENTS: 'medpriem_appointments_v1',
+            STAFF_USERS: 'medpriem_staff_v1',
+            SESSION: 'medpriem_session_v1',
+            THEME: 'medpriem_theme_v1'
+        };
+
+        // 16 фиксированных 30-минутных слотов (09:00 - 17:00)
+        const TIME_SLOTS = [
+            { start: '09:00', end: '09:30' },
+            { start: '09:30', end: '10:00' },
+            { start: '10:00', end: '10:30' },
+            { start: '10:30', end: '11:00' },
+            { start: '11:00', end: '11:30' },
+            { start: '11:30', end: '12:00' },
+            { start: '12:00', end: '12:30' },
+            { start: '12:30', end: '13:00' },
+            { start: '13:00', end: '13:30' },
+            { start: '13:30', end: '14:00' },
+            { start: '14:00', end: '14:30' },
+            { start: '14:30', end: '15:00' },
+            { start: '15:00', end: '15:30' },
+            { start: '15:30', end: '16:00' },
+            { start: '16:00', end: '16:30' },
+            { start: '16:30', end: '17:00' }
+        ];
+
+        const INACTIVITY_LIMIT_SECONDS = 15 * 60; // 15 минут
+
+        // Глобальное состояние приложения
+        let state = {
+            doctors: [],
+            patients: [],
+            appointments: [],
+            staffUsers: [],
+            currentUser: null, // { id, role: 'doctor'|'registrar'|'admin', entityId, fullName, login }
+            activeTab: '',
+            // Состояния фильтров и выбора в разделах
+            selectedScheduleDoctorId: '',
+            selectedScheduleDate: '',
+            bookingDoctorId: '',
+            bookingDate: '',
+            bookingPatientId: '',
+            bookingSpecialtyFilter: 'ALL',
+            patientSearchQuery: ''
+        };
+
+        let inactivitySecondsLeft = INACTIVITY_LIMIT_SECONDS;
+        let inactivityInterval = null;
+
+        /**
+         * ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДАТЫ, ВРЕМЕНИ И БЕЗОПАСНОСТИ
+         */
+
+        // Текущая дата в формате ISO 8601 (ГГГГ-ММ-ДД) в локальном часовом поясе
+        function getTodayISO() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Завтрашняя дата в формате ISO 8601 (ГГГГ-ММ-ДД)
+        function getTomorrowISO() {
+            const d = new Date();
+            d.setDate(d.getDate() + 1);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Форматирование даты ISO (YYYY-MM-DD) в читаемый вид ДД.ММ.ГГГГ
+        function formatDateRU(isoDate) {
+            if (!isoDate || !isoDate.includes('-')) return isoDate || '';
+            const [y, m, d] = isoDate.split('-');
+            return `${d}.${m}.${y}`;
+        }
+
+        // Получение полного интервала слота ("09:00" -> "09:00 – 09:30")
+        function formatSlotRange(startTime) {
+            const found = TIME_SLOTS.find(s => s.start === startTime);
+            return found ? `${found.start} – ${found.end}` : startTime;
+        }
+
+        // Генерация уникального ID
+        function generateId(prefix) {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        }
+
+        // Хеширование пароля (SHA-256 через Web Crypto API с синхронным фолбэком для file://)
+        async function hashPassword(password) {
+            try {
+                if (window.crypto && window.crypto.subtle) {
+                    const encoder = new TextEncoder();
+                    const data = encoder.encode('medpriem_salt_' + password);
+                    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                    const hashArray = Array.from(new Uint8Array(hashBuffer));
+                    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (e) {
+                // Фолбэк для окружений без crypto.subtle
+            }
+            let hash = 2166136261;
+            const salted = 'medpriem_salt_' + password;
+            for (let i = 0; i < salted.length; i++) {
+                hash ^= salted.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return 'fnv1a_' + (hash >>> 0).toString(16).padStart(8, '0');
+        }
+
+        // Экранирование HTML для защиты от XSS
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Автоформатирование номера телефона при вводе
+        function formatPhoneInput(input) {
+            let digits = input.value.replace(/\D/g, '');
+            if (!digits) {
+                input.value = '';
+                return;
+            }
+            if (digits[0] === '8') digits = '7' + digits.slice(1);
+            if (digits[0] !== '7') digits = '7' + digits;
+            digits = digits.substring(0, 11);
+
+            let formatted = '+7';
+            if (digits.length > 1) formatted += ' (' + digits.substring(1, 4);
+            if (digits.length >= 4) formatted += ')';
+            if (digits.length > 4) formatted += ' ' + digits.substring(4, 7);
+            if (digits.length > 7) formatted += '-' + digits.substring(7, 9);
+            if (digits.length > 9) formatted += '-' + digits.substring(9, 11);
+            input.value = formatted;
+        }
+
+        // Проверка корректности телефона (ФТ-9: минимум 10 цифр)
+        function isValidPhone(phone) {
+            const digits = (phone || '').replace(/\D/g, '');
+            return digits.length >= 10 && digits.length <= 15;
+        }
+
+        /**
+         * СИСТЕМА УВЕДОМЛЕНИЙ (ФТ-10) И МОДАЛЬНЫХ ПОДТВЕРЖДЕНИЙ
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-sky-600 text-white border-sky-500',
+                warning: 'bg-amber-600 text-white border-amber-500'
+            };
+
+            const icons = {
+                success: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
+                error: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                info: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                warning: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>'
+            };
+
+            toast.className = `pointer-events-auto flex items-start gap-3 p-4 rounded-2xl shadow-xl border ${styles[type] || styles.info} transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.innerHTML = `
+                ${icons[type] || icons.info}
+                <div class="text-sm font-medium leading-snug flex-1">${escapeHTML(message)}</div>
+                <button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100 text-xs font-bold ml-2">✕</button>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4200);
+        }
+
+        function showConfirmModal({ title, message, confirmText = 'Подтвердить', isDanger = true, onConfirm }) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            okBtn.textContent = confirmText;
+            okBtn.className = isDanger
+                ? 'px-4 py-2.5 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition'
+                : 'px-4 py-2.5 rounded-xl text-sm font-medium bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            cancelBtn.onclick = close;
+            okBtn.onclick = () => {
+                close();
+                if (onConfirm) onConfirm();
+            };
+        }
+
+        /**
+         * ИНИЦИАЛИЗАЦИЯ БАЗЫ ДАННЫХ В LOCALSTORAGE (Приложение Б и Тест №10)
+         */
+        async function seedInitialData() {
+            const today = getTodayISO();
+            const tomorrow = getTomorrowISO();
+
+            const docPassHash = await hashPassword('1234');
+            const patPassHash = await hashPassword('1234');
+            const regPassHash = await hashPassword('1234');
+            const adminPassHash = await hashPassword('admin');
+
+            const initialDoctors = [
+                { id: 'doc_1', fullName: 'Смирнова Елена Викторовна', specialty: 'Терапевт', cabinet: '101', login: 'doc1', passwordHash: docPassHash },
+                { id: 'doc_2', fullName: 'Нурланов Арман Кайратович', specialty: 'Кардиолог', cabinet: '204', login: 'doc2', passwordHash: docPassHash },
+                { id: 'doc_3', fullName: 'Ковалёва Наталья Сергеевна', specialty: 'Невролог', cabinet: '305', login: 'doc3', passwordHash: docPassHash },
+                { id: 'doc_4', fullName: 'Жумабеков Тимур Болатович', specialty: 'Хирург', cabinet: '112', login: 'doc4', passwordHash: docPassHash }
+            ];
+
+            const initialPatients = [
+                { id: 'pat_1', fullName: 'Ахметов Данияр Серикович', birthDate: '1992-05-14', phone: '+7 (701) 452-18-90', login: 'pat1', passwordHash: patPassHash },
+                { id: 'pat_2', fullName: 'Соколова Анна Михайловна', birthDate: '1988-11-23', phone: '+7 (702) 819-34-12', login: 'pat2', passwordHash: patPassHash },
+                { id: 'pat_3', fullName: 'Каирбекова Амина Ерлановна', birthDate: '2001-03-08', phone: '+7 (777) 305-67-41', login: 'pat3', passwordHash: patPassHash },
+                { id: 'pat_4', fullName: 'Морозов Дмитрий Александрович', birthDate: '1979-09-30', phone: '+7 (705) 991-20-55', login: 'pat4', passwordHash: patPassHash },
+                { id: 'pat_5', fullName: 'Исаева Динара Маратовна', birthDate: '1996-07-19', phone: '+7 (747) 612-88-03', login: 'pat5', passwordHash: patPassHash }
+            ];
+
+            const initialStaff = [
+                { id: 'staff_reg', role: 'registrar', fullName: 'Оспанова Айгуль Сериковна (Регистратор)', login: 'reg', passwordHash: regPassHash },
+                { id: 'staff_admin', role: 'admin', fullName: 'Системный администратор', login: 'admin', passwordHash: adminPassHash }
+            ];
+
+            const initialAppointments = [
+                { id: 'app_1', doctorId: 'doc_1', patientId: 'pat_1', date: today, time: '09:30', status: 'Запланирована' },
+                { id: 'app_2', doctorId: 'doc_1', patientId: 'pat_2', date: today, time: '10:30', status: 'Запланирована' },
+                { id: 'app_3', doctorId: 'doc_1', patientId: 'pat_3', date: today, time: '09:00', status: 'Проведена' },
+                { id: 'app_4', doctorId: 'doc_2', patientId: 'pat_4', date: today, time: '11:00', status: 'Запланирована' },
+                { id: 'app_5', doctorId: 'doc_3', patientId: 'pat_5', date: today, time: '14:00', status: 'Запланирована' },
+                { id: 'app_6', doctorId: 'doc_1', patientId: 'pat_1', date: tomorrow, time: '11:30', status: 'Запланирована' },
+                { id: 'app_7', doctorId: 'doc_2', patientId: 'pat_2', date: tomorrow, time: '15:00', status: 'Запланирована' }
+            ];
+
+            localStorage.setItem(STORAGE_KEYS.DOCTORS, JSON.stringify(initialDoctors));
+            localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(initialPatients));
+            localStorage.setItem(STORAGE_KEYS.STAFF_USERS, JSON.stringify(initialStaff));
+            localStorage.setItem(STORAGE_KEYS.APPOINTMENTS, JSON.stringify(initialAppointments));
+        }
+
+        async function loadDatabase() {
+            const rawDocs = localStorage.getItem(STORAGE_KEYS.DOCTORS);
+            const rawPats = localStorage.getItem(STORAGE_KEYS.PATIENTS);
+            const rawApps = localStorage.getItem(STORAGE_KEYS.APPOINTMENTS);
+            const rawStaff = localStorage.getItem(STORAGE_KEYS.STAFF_USERS);
+
+            if (!rawDocs || !rawPats || !rawApps || !rawStaff) {
+                await seedInitialData();
+            }
+
+            state.doctors = JSON.parse(localStorage.getItem(STORAGE_KEYS.DOCTORS) || '[]');
+            state.patients = JSON.parse(localStorage.getItem(STORAGE_KEYS.PATIENTS) || '[]');
+            state.appointments = JSON.parse(localStorage.getItem(STORAGE_KEYS.APPOINTMENTS) || '[]');
+            state.staffUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.STAFF_USERS) || '[]');
+        }
+
+        function saveDatabase() {
+            localStorage.setItem(STORAGE_KEYS.DOCTORS, JSON.stringify(state.doctors));
+            localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(state.patients));
+            localStorage.setItem(STORAGE_KEYS.APPOINTMENTS, JSON.stringify(state.appointments));
+            localStorage.setItem(STORAGE_KEYS.STAFF_USERS, JSON.stringify(state.staffUsers));
+        }
+
+        /**
+         * ТЕМНАЯ / СВЕТЛАЯ ТЕМА (п. 4.6 ТЗ)
+         */
+        function initTheme() {
+            const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        }
+
+        /**
+         * ТАЙМЕР БЕЗДЕЙСТВИЯ 15 МИНУТ (п. 4.6 ТЗ)
+         */
+        function resetInactivityTimer() {
+            inactivitySecondsLeft = INACTIVITY_LIMIT_SECONDS;
+            updateSessionTimerUI();
+        }
+
+        function updateSessionTimerUI() {
+            const el = document.getElementById('session-timer-display');
+            if (!el) return;
+            const mins = String(Math.floor(inactivitySecondsLeft / 60)).padStart(2, '0');
+            const secs = String(inactivitySecondsLeft % 60).padStart(2, '0');
+            el.textContent = `${mins}:${secs}`;
+        }
+
+        function startInactivityWatcher() {
+            stopInactivityWatcher();
+            resetInactivityTimer();
+
+            const activityEvents = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+            activityEvents.forEach(evt => window.addEventListener(evt, resetInactivityTimer, { passive: true }));
+
+            inactivityInterval = setInterval(() => {
+                if (!state.currentUser) return;
+                inactivitySecondsLeft--;
+                updateSessionTimerUI();
+                if (inactivitySecondsLeft <= 0) {
+                    logout('Сеанс автоматически завершён из-за бездействия в течение 15 минут (п. 4.6 ТЗ).', 'warning');
+                }
+            }, 1000);
+        }
+
+        function stopInactivityWatcher() {
+            if (inactivityInterval) {
+                clearInterval(inactivityInterval);
+                inactivityInterval = null;
+            }
+        }
+
+        /**
+         * АВТОРИЗАЦИЯ
+         */
+        async function authenticateUser(login, password) {
+            const cleanLogin = (login || '').trim().toLowerCase();
+            const passHash = await hashPassword(password || '');
+
+            // 1. Проверка среди персонала (Администратор / Регистратор)
+            const staff = state.staffUsers.find(u => u.login.toLowerCase() === cleanLogin && u.passwordHash === passHash);
+            if (staff) {
+                return {
+                    id: staff.id,
+                    role: staff.role,
+                    entityId: staff.id,
+                    fullName: staff.fullName,
+                    login: staff.login
+                };
+            }
+
+            // 2. Проверка среди врачей
+            const doctor = state.doctors.find(d => d.login && d.login.toLowerCase() === cleanLogin && d.passwordHash === passHash);
+            if (doctor) {
+                return {
+                    id: doctor.id,
+                    role: 'doctor',
+                    entityId: doctor.id,
+                    fullName: doctor.fullName,
+                    login: doctor.login
+                };
+            }
+
+            return null;
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            const loginVal = document.getElementById('login-username').value;
+            const passVal = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error');
+
+            if (!loginVal.trim() || !passVal) {
+                errBox.textContent = 'Заполните все поля: введите логин и пароль.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const sessionUser = await authenticateUser(loginVal, passVal);
+            if (!sessionUser) {
+                errBox.textContent = 'Неверный логин или пароль. Проверьте введённые данные.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            errBox.classList.add('hidden');
+            completeSignIn(sessionUser);
+        }
+
+        async function demoLogin(roleKey) {
+            const credentials = {
+                doctor: { login: 'doc1', pass: '1234' },
+                registrar: { login: 'reg', pass: '1234' },
+                admin: { login: 'admin', pass: 'admin' }
+            };
+            const cred = credentials[roleKey];
+            if (!cred) return;
+            const user = await authenticateUser(cred.login, cred.pass);
+            if (user) {
+                completeSignIn(user);
+            } else {
+                showToast('Демо-пользователь не найден. Сбросьте данные или войдите вручную.', 'error');
+            }
+        }
+
+        function completeSignIn(user) {
+            state.currentUser = user;
+            localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
+
+            // Инициализация параметров по умолчанию
+            const today = getTodayISO();
+            state.selectedScheduleDate = today;
+            state.bookingDate = today;
+            state.bookingSpecialtyFilter = 'ALL';
+
+            if (user.role === 'doctor') {
+                state.selectedScheduleDoctorId = user.entityId;
+                state.activeTab = 'doctor-schedule';
+            } else {
+                // Регистратор или Администратор
+                state.selectedScheduleDoctorId = state.doctors[0]?.id || '';
+                state.bookingDoctorId = state.doctors[0]?.id || '';
+                state.bookingPatientId = state.patients[0]?.id || '';
+                state.activeTab = 'schedule';
+            }
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+
+            startInactivityWatcher();
+            renderAppShell();
+            showToast(`Вход выполнен: ${user.fullName}`, 'success');
+        }
+
+        function logout(message = 'Сеанс завершён.', toastType = 'info') {
+            state.currentUser = null;
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+            stopInactivityWatcher();
+
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('app-screen').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+
+            if (message) showToast(message, toastType);
+        }
+
+        /**
+         * НАВИГАЦИЯ И ШАПКА ЛИЧНОГО КАБИНЕТА ПО РОЛЯМ
+         */
+        function getRoleMetadata(role) {
+            const map = {
+                doctor: {
+                    label: 'Врач',
+                    badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+                    tabs: [
+                        { id: 'doctor-schedule', label: 'Моё расписание', icon: 'calendar' },
+                        { id: 'doctor-profile', label: 'Профиль врача', icon: 'user' }
+                    ]
+                },
+                registrar: {
+                    label: 'Регистратор',
+                    badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+                    tabs: [
+                        { id: 'schedule', label: 'Расписание врача', icon: 'calendar' },
+                        { id: 'book', label: 'Запись на приём', icon: 'plus-circle' },
+                        { id: 'patients', label: 'Пациенты', icon: 'users' },
+                        { id: 'doctors', label: 'Врачи', icon: 'stethoscope' }
+                    ]
+                },
+                admin: {
+                    label: 'Администратор',
+                    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+                    tabs: [
+                        { id: 'schedule', label: 'Расписание врача', icon: 'calendar' },
+                        { id: 'book', label: 'Запись на приём', icon: 'plus-circle' },
+                        { id: 'doctors', label: 'Врачи', icon: 'stethoscope' },
+                        { id: 'patients', label: 'Пациенты', icon: 'users' },
+                        { id: 'admin-system', label: 'Резервное копирование и пользователи', icon: 'shield' }
+                    ]
+                }
+            };
+            return map[role] || map.patient;
+        }
+
+        function getTabIconSVG(name) {
+            const icons = {
+                calendar: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
+                'plus-circle': '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                user: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>',
+                users: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>',
+                stethoscope: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>',
+                shield: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>'
+            };
+            return icons[name] || '';
+        }
+
+        function switchMainTab(tabId) {
+            state.activeTab = tabId;
+            renderAppShell();
+        }
+
+        function renderAppShell() {
+            if (!state.currentUser) return;
+            const meta = getRoleMetadata(state.currentUser.role);
+
+            const roleBadge = document.getElementById('header-role-badge');
+            roleBadge.textContent = meta.label;
+            roleBadge.className = `px-2.5 py-0.5 text-xs font-semibold rounded-full ${meta.badgeClass}`;
+            document.getElementById('header-user-name').textContent = state.currentUser.fullName;
+
+            const navContainer = document.getElementById('main-nav-tabs');
+            navContainer.innerHTML = meta.tabs.map(t => {
+                const isActive = state.activeTab === t.id;
+                const cls = isActive
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800';
+                return `
+                    <button type="button" onclick="switchMainTab('${t.id}')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition ${cls}">
+                        ${getTabIconSVG(t.icon)}
+                        <span>${t.label}</span>
+                    </button>
+                `;
+            }).join('');
+
+            renderActiveView();
+        }
+
+        function renderActiveView() {
+            const container = document.getElementById('main-content');
+            switch (state.activeTab) {
+                // Вкладки Врача
+                case 'doctor-schedule':
+                    container.innerHTML = renderScheduleView(true);
+                    break;
+                case 'doctor-profile':
+                    container.innerHTML = renderDoctorProfileView();
+                    break;
+
+                // Вкладки Регистратора и Администратора
+                case 'schedule':
+                    container.innerHTML = renderScheduleView(false);
+                    break;
+                case 'book':
+                    container.innerHTML = renderBookingView(false);
+                    break;
+                case 'doctors':
+                    container.innerHTML = renderDoctorsManagementView();
+                    break;
+                case 'patients':
+                    container.innerHTML = renderPatientsManagementView();
+                    break;
+                case 'admin-system':
+                    container.innerHTML = renderAdminSystemView();
+                    break;
+                default:
+                    container.innerHTML = `<div class="p-8 text-center text-slate-500">Раздел не найден</div>`;
+            }
+        }
+
+        /**
+         * ЯДРО БИЗНЕС-ЛОГИКИ: НАЗНАЧЕНИЕ, ОТМЕНА И ПРОВЕРКА ЗАПИСЕЙ
+         * Строго по Блок-схеме Г.5 и Диаграмме состояний Г.4 ТЗ!
+         */
+        function getStatusBadgeHTML(status) {
+            if (status === 'Запланирована') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Запланирована</span>`;
+            }
+            if (status === 'Проведена') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Проведена</span>`;
+            }
+            if (status === 'Отменена') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Отменена</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">Свободно</span>`;
+        }
+
+        // Проверка занятости слота врача (отменённые записи слот не занимают — ФТ-8, Тест №8)
+        function findActiveDoctorSlotAppointment(doctorId, date, time) {
+            return state.appointments.find(a =>
+                a.doctorId === doctorId &&
+                a.date === date &&
+                a.time === time &&
+                a.status !== 'Отменена'
+            );
+        }
+
+        // Создание новой записи по Блок-схеме Г.5 (ФТ-5, ФТ-6, Тесты №4, №5, №6)
+        function createAppointment({ patientId, doctorId, date, time }) {
+            // Проверка наличия всех обязательных полей
+            if (!patientId || !doctorId || !date || !time) {
+                showToast('Заполните все поля: выберите пациента, врача, дату и свободное время.', 'error');
+                return false;
+            }
+
+            const doctor = state.doctors.find(d => d.id === doctorId);
+            const patient = state.patients.find(p => p.id === patientId);
+            if (!doctor || !patient) {
+                showToast('Выбранный врач или пациент не найден в справочнике.', 'error');
+                return false;
+            }
+
+            // Шаг 1 (Блок-схема Г.5): Дата не в прошлом?
+            const today = getTodayISO();
+            if (date < today) {
+                showToast('Запись на прошедшую дату невозможна. Выберите сегодняшнюю или будущую дату.', 'error');
+                return false;
+            }
+
+            // Проверка корректности слота (09:00 - 17:00, шаг 30 мин)
+            if (!TIME_SLOTS.some(s => s.start === time)) {
+                showToast('Выбрано некорректное время слота приёма.', 'error');
+                return false;
+            }
+
+            // Шаг 2 (Блок-схема Г.5): Время врача свободно?
+            const doctorBusy = findActiveDoctorSlotAppointment(doctorId, date, time);
+            if (doctorBusy) {
+                showToast(`Время ${formatSlotRange(time)} у врача (${doctor.fullName}) уже занято.`, 'error');
+                return false;
+            }
+
+            // Шаг 3 (Блок-схема Г.5 и ФТ-6): У пациента нет другой записи на это же время?
+            const patientBusy = state.appointments.find(a =>
+                a.patientId === patientId &&
+                a.date === date &&
+                a.time === time &&
+                a.status === 'Запланирована'
+            );
+            if (patientBusy) {
+                const otherDoc = state.doctors.find(d => d.id === patientBusy.doctorId);
+                showToast(
+                    `У пациента (${patient.fullName}) уже есть активная запись на ${formatDateRU(date)} в ${time}${otherDoc ? ' к врачу ' + otherDoc.fullName : ''}. Двойная запись одного пациента на одно время запрещена (ФТ-6).`,
+                    'error'
+                );
+                return false;
+            }
+
+            // Транзакционное сохранение записи со статусом «Запланирована» (Рис. Г.4)
+            const newAppointment = {
+                id: generateId('app'),
+                doctorId,
+                patientId,
+                date,
+                time,
+                status: 'Запланирована'
+            };
+
+            state.appointments.push(newAppointment);
+            saveDatabase();
+
+            showToast(
+                `Запись создана: ${patient.fullName} → ${doctor.fullName} (каб. ${doctor.cabinet}), ${formatDateRU(date)} в ${formatSlotRange(time)}.`,
+                'success'
+            );
+            return true;
+        }
+
+        // Перевод записи в статус «Отменена» (ФТ-8, Тест №8, Рис. Г.4)
+        function cancelAppointmentById(appointmentId) {
+            const app = state.appointments.find(a => a.id === appointmentId);
+            if (!app) {
+                showToast('Запись не найдена.', 'error');
+                return;
+            }
+            if (app.status !== 'Запланирована') {
+                showToast('Отменить можно только запланированный приём.', 'warning');
+                return;
+            }
+
+            showConfirmModal({
+                title: 'Отмена записи на приём',
+                message: `Вы действительно хотите отменить запись на ${formatDateRU(app.date)} в ${formatSlotRange(app.time)}? Слот станет свободным для других пациентов.`,
+                confirmText: 'Отменить запись',
+                isDanger: true,
+                onConfirm: () => {
+                    app.status = 'Отменена';
+                    saveDatabase();
+                    showToast('Запись отменена. Слот приёма снова свободен (ФТ-8).', 'success');
+                    renderActiveView();
+                }
+            });
+        }
+
+        // Перевод записи в статус «Проведена» (Диаграмма состояний Рис. Г.4 ТЗ)
+        function completeAppointmentById(appointmentId) {
+            const app = state.appointments.find(a => a.id === appointmentId);
+            if (!app || app.status !== 'Запланирована') {
+                showToast('Запись недоступна для изменения статуса.', 'warning');
+                return;
+            }
+            app.status = 'Проведена';
+            saveDatabase();
+            showToast('Статус записи изменён на «Проведена» (приём состоялся).', 'success');
+            renderActiveView();
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 1: РАСПИСАНИЕ ВРАЧА (ФТ-7, ФТ-8, ФТ-11, Тесты №7, №8)
+         * Используется в Личном кабинете Врача, Регистратора и Администратора
+         * =====================================================================
+         */
+        function renderScheduleView(isDoctorCabinet) {
+            const today = getTodayISO();
+            if (!state.selectedScheduleDate) state.selectedScheduleDate = today;
+
+            let selectedDoctor = null;
+            if (isDoctorCabinet) {
+                selectedDoctor = state.doctors.find(d => d.id === state.currentUser.entityId);
+                state.selectedScheduleDoctorId = selectedDoctor?.id || '';
+            } else {
+                if (!state.selectedScheduleDoctorId || !state.doctors.some(d => d.id === state.selectedScheduleDoctorId)) {
+                    state.selectedScheduleDoctorId = state.doctors[0]?.id || '';
+                }
+                selectedDoctor = state.doctors.find(d => d.id === state.selectedScheduleDoctorId);
+            }
+
+            const date = state.selectedScheduleDate;
+
+            // Статистика по выбранному дню
+            let freeCount = 0;
+            let plannedCount = 0;
+            let completedCount = 0;
+
+            const rowsHTML = selectedDoctor ? TIME_SLOTS.map(slot => {
+                const activeApp = findActiveDoctorSlotAppointment(selectedDoctor.id, date, slot.start);
+                const patient = activeApp ? state.patients.find(p => p.id === activeApp.patientId) : null;
+
+                if (!activeApp) freeCount++;
+                else if (activeApp.status === 'Запланирована') plannedCount++;
+                else if (activeApp.status === 'Проведена') completedCount++;
+
+                const rowBg = !activeApp
+                    ? 'hover:bg-slate-50/90 dark:hover:bg-slate-800/40'
+                    : activeApp.status === 'Запланирована'
+                        ? 'bg-sky-50/40 dark:bg-sky-950/20'
+                        : 'bg-emerald-50/30 dark:bg-emerald-950/15';
+
+                return `
+                    <tr class="border-b border-slate-100 dark:border-slate-800/80 transition ${rowBg}">
+                        <td class="py-3.5 px-4 font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                            ${slot.start} – ${slot.end}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            ${getStatusBadgeHTML(activeApp ? activeApp.status : 'Свободно')}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            ${patient ? `
+                                <div class="font-semibold text-sm text-slate-900 dark:text-white">${escapeHTML(patient.fullName)}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Д.р.: ${formatDateRU(patient.birthDate)} • Тел.: ${escapeHTML(patient.phone)}
+                                </div>
+                            ` : `<span class="text-sm text-slate-400 dark:text-slate-500">— Слот свободен для записи —</span>`}
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap no-print">
+                            ${!activeApp ? (
+                                !isDoctorCabinet && date >= today ? `
+                                    <button type="button" onclick="quickBookSlot('${selectedDoctor.id}', '${date}', '${slot.start}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 transition">
+                                        + Записать
+                                    </button>
+                                ` : `<span class="text-xs text-slate-400">Доступно</span>`
+                            ) : activeApp.status === 'Запланирована' ? `
+                                <div class="inline-flex items-center gap-2">
+                                    ${isDoctorCabinet ? `
+                                        <button type="button" onclick="completeAppointmentById('${activeApp.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                                            ✓ Проведена
+                                        </button>
+                                    ` : ''}
+                                    <button type="button" onclick="cancelAppointmentById('${activeApp.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition">
+                                        Отменить
+                                    </button>
+                                </div>
+                            ` : `
+                                <span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Приём завершён</span>
+                            `}
+                        </td>
+                    </tr>
+                `;
+            }).join('') : '';
+
+            return `
+                <div class="space-y-6">
+                    <!-- Заголовок для печати -->
+                    <div class="hidden print-only mb-4">
+                        <h1 class="text-xl font-bold">ИС «МедПриём» — Расписание приёма врача</h1>
+                        <p class="text-sm mt-1">Врач: <strong>${escapeHTML(selectedDoctor?.fullName || '')}</strong> (${escapeHTML(selectedDoctor?.specialty || '')}, кабинет № ${escapeHTML(selectedDoctor?.cabinet || '')})</p>
+                        <p class="text-sm">Дата приёма: <strong>${formatDateRU(date)}</strong> (${date})</p>
+                    </div>
+
+                    <!-- Верхняя карточка управления расписанием -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm no-print">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">
+                                    ${isDoctorCabinet ? 'Моё расписание приёма' : 'Расписание приёма врача'}
+                                </h2>
+                                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Рабочее время: 09:00 – 17:00 • 16 слотов по 30 минут (п. 4.1.4 ТЗ)
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3">
+                                ${!isDoctorCabinet ? `
+                                    <div class="w-full sm:w-auto">
+                                        <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Врач</label>
+                                        <select onchange="state.selectedScheduleDoctorId = this.value; renderActiveView();" class="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                            ${state.doctors.map(d => `
+                                                <option value="${d.id}" ${d.id === state.selectedScheduleDoctorId ? 'selected' : ''}>
+                                                    ${escapeHTML(d.fullName)} (${escapeHTML(d.specialty)}, каб. ${escapeHTML(d.cabinet)})
+                                                </option>
+                                            `).join('')}
+                                        </select>
+                                    </div>
+                                ` : ''}
+
+                                <div class="w-full sm:w-auto">
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Дата приёма (ISO 8601)</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="date" value="${date}" onchange="state.selectedScheduleDate = this.value; renderActiveView();" class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                        <button type="button" onclick="state.selectedScheduleDate = getTodayISO(); renderActiveView();" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+                                            Сегодня
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="w-full sm:w-auto sm:self-end">
+                                    <button type="button" onclick="window.print()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white shadow-sm transition">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                        <span>Печать расписания</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${selectedDoctor ? `
+                            <!-- Карточка выбранного врача и статистика слотов -->
+                            <div class="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">Специалист / Кабинет</div>
+                                    <div class="text-sm font-bold text-slate-900 dark:text-white mt-0.5 truncate">${escapeHTML(selectedDoctor.specialty)} • Каб. № ${escapeHTML(selectedDoctor.cabinet)}</div>
+                                </div>
+                                <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                                    <div class="text-xs text-emerald-700 dark:text-emerald-400">Свободных слотов</div>
+                                    <div class="text-lg font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">${freeCount} из 16</div>
+                                </div>
+                                <div class="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50">
+                                    <div class="text-xs text-sky-700 dark:text-sky-400">Запланировано приёмов</div>
+                                    <div class="text-lg font-bold text-sky-800 dark:text-sky-300 mt-0.5">${plannedCount}</div>
+                                </div>
+                                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">Проведено приёмов</div>
+                                    <div class="text-lg font-bold text-slate-800 dark:text-slate-200 mt-0.5">${completedCount}</div>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Таблица расписания (16 слотов) -->
+                    ${selectedDoctor ? `
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                            <th class="py-3.5 px-4">Время слота</th>
+                                            <th class="py-3.5 px-4">Статус</th>
+                                            <th class="py-3.5 px-4">Пациент (ФИО, дата рождения, телефон)</th>
+                                            <th class="py-3.5 px-4 text-right no-print">Действия</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${rowsHTML}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 text-slate-500">
+                            В справочнике нет зарегистрированных врачей.
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        // Быстрый переход из свободного слота расписания на форму записи (для регистратора/админа)
+        function quickBookSlot(doctorId, date, time) {
+            state.bookingDoctorId = doctorId;
+            state.bookingDate = date;
+            state.activeTab = 'book';
+            renderAppShell();
+            showToast(`Выбран врач и дата ${formatDateRU(date)}. Выберите пациента и нажмите на слот ${time}.`, 'info');
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 2: ЗАПИСЬ НА ПРИЁМ (ФТ-5, ФТ-6, Алгоритм Г.5, Тесты №4-6)
+         * Используется Пациентом («Записаться на приём») и Регистратором/Админом
+         * =====================================================================
+         */
+        function renderBookingView(isPatientCabinet) {
+            const today = getTodayISO();
+            if (!state.bookingDate) state.bookingDate = today;
+
+            if (isPatientCabinet) {
+                state.bookingPatientId = state.currentUser.entityId;
+            } else if (!state.bookingPatientId || !state.patients.some(p => p.id === state.bookingPatientId)) {
+                state.bookingPatientId = state.patients[0]?.id || '';
+            }
+
+            // Список уникальных специальностей для фильтрации врачей
+            const specialties = ['ALL', ...new Set(state.doctors.map(d => d.specialty))];
+            const filteredDoctors = state.bookingSpecialtyFilter === 'ALL'
+                ? state.doctors
+                : state.doctors.filter(d => d.specialty === state.bookingSpecialtyFilter);
+
+            if (!filteredDoctors.some(d => d.id === state.bookingDoctorId)) {
+                state.bookingDoctorId = filteredDoctors[0]?.id || '';
+            }
+
+            const selectedDoctor = state.doctors.find(d => d.id === state.bookingDoctorId);
+            const selectedDate = state.bookingDate;
+            const isPastDate = selectedDate < today;
+
+            // Генерация сетки 16 слотов
+            const slotsGridHTML = selectedDoctor ? TIME_SLOTS.map(slot => {
+                const activeApp = findActiveDoctorSlotAppointment(selectedDoctor.id, selectedDate, slot.start);
+                const isOccupied = Boolean(activeApp);
+                const isDisabled = isPastDate || isOccupied;
+
+                let btnClass = '';
+                let badgeText = '';
+
+                if (isPastDate) {
+                    btnClass = 'bg-slate-100 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed';
+                    badgeText = 'Прошедшая дата';
+                } else if (isOccupied) {
+                    btnClass = 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 cursor-not-allowed opacity-80';
+                    badgeText = 'Занято';
+                } else {
+                    btnClass = 'bg-emerald-50/70 hover:bg-emerald-600 dark:bg-emerald-950/30 dark:hover:bg-emerald-600 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hover:text-white shadow-sm hover:shadow cursor-pointer group';
+                    badgeText = 'Свободно';
+                }
+
+                return `
+                    <button type="button"
+                        ${isDisabled ? 'disabled' : `onclick="handleSlotClick('${slot.start}')"`}
+                        class="p-3.5 rounded-2xl border text-left transition flex flex-col justify-between min-h-[76px] ${btnClass}">
+                        <div class="font-mono text-sm font-bold">${slot.start} – ${slot.end}</div>
+                        <div class="mt-2 flex items-center justify-between text-xs font-medium">
+                            <span>${badgeText}</span>
+                            ${!isDisabled ? '<span class="opacity-70 group-hover:opacity-100">Записаться →</span>' : ''}
+                        </div>
+                    </button>
+                `;
+            }).join('') : '';
+
+            return `
+                <div class="space-y-6">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">
+                                    ${isPatientCabinet ? 'Онлайн-запись на приём к врачу' : 'Назначение времени приёма пациента'}
+                                </h2>
+                                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Выберите параметры и нажмите на любой свободный 30-минутный слот (не более 3 действий — п. 4.6 ТЗ)
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Шаги выбора: Пациент (для регистратора), Специальность, Врач, Дата -->
+                        <div class="mt-5 grid grid-cols-1 md:grid-cols-2 ${isPatientCabinet ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4">
+                            ${!isPatientCabinet ? `
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">1. Пациент <span class="text-rose-500">*</span></label>
+                                    <select id="booking-patient-select" onchange="state.bookingPatientId = this.value;" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                        ${state.patients.length === 0 ? '<option value="">Нет пациентов</option>' : state.patients.map(p => `
+                                            <option value="${p.id}" ${p.id === state.bookingPatientId ? 'selected' : ''}>
+                                                ${escapeHTML(p.fullName)} (${escapeHTML(p.phone)})
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                </div>
+                            ` : ''}
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">${isPatientCabinet ? '1.' : '2.'} Специальность врача</label>
+                                <select onchange="state.bookingSpecialtyFilter = this.value; renderActiveView();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                    <option value="ALL" ${state.bookingSpecialtyFilter === 'ALL' ? 'selected' : ''}>Все специальности (${state.doctors.length})</option>
+                                    ${specialties.filter(s => s !== 'ALL').map(spec => `
+                                        <option value="${escapeHTML(spec)}" ${state.bookingSpecialtyFilter === spec ? 'selected' : ''}>${escapeHTML(spec)}</option>
+                                    `).join('')}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">${isPatientCabinet ? '2.' : '3.'} Врач <span class="text-rose-500">*</span></label>
+                                <select onchange="state.bookingDoctorId = this.value; renderActiveView();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                    ${filteredDoctors.length === 0 ? '<option value="">Нет врачей</option>' : filteredDoctors.map(d => `
+                                        <option value="${d.id}" ${d.id === state.bookingDoctorId ? 'selected' : ''}>
+                                            ${escapeHTML(d.fullName)} (каб. ${escapeHTML(d.cabinet)})
+                                        </option>
+                                    `).join('')}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">${isPatientCabinet ? '3.' : '4.'} Дата приёма <span class="text-rose-500">*</span></label>
+                                <input type="date" value="${selectedDate}" onchange="handleBookingDateChange(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Предупреждение о прошедшей дате (Приёмочный тест №6) -->
+                        ${isPastDate ? `
+                            <div class="mt-5 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-medium flex items-center gap-3">
+                                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>Выбрана прошедшая дата (${formatDateRU(selectedDate)}). Запись на прошедшую дату невозможна — выберите сегодняшнюю или будущую дату.</span>
+                            </div>
+                        ` : ''}
+
+                        <!-- Сетка свободных и занятых слотов -->
+                        <div class="mt-6">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">
+                                    Доступные слоты на ${formatDateRU(selectedDate)} ${selectedDoctor ? `— ${escapeHTML(selectedDoctor.fullName)} (${escapeHTML(selectedDoctor.specialty)}, каб. № ${escapeHTML(selectedDoctor.cabinet)})` : ''}
+                                </h3>
+                                <div class="flex items-center gap-4 text-xs">
+                                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Свободно</span>
+                                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-400 inline-block"></span> Занято</span>
+                                </div>
+                            </div>
+
+                            ${selectedDoctor ? `
+                                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
+                                    ${slotsGridHTML}
+                                </div>
+                            ` : `
+                                <div class="p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 text-sm">
+                                    Выберите врача для отображения доступных слотов.
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleBookingDateChange(newDate) {
+            state.bookingDate = newDate;
+            if (newDate && newDate < getTodayISO()) {
+                showToast('Запись на прошедшую дату невозможна (Приёмочный тест №6).', 'error');
+            }
+            renderActiveView();
+        }
+
+        function handleSlotClick(slotStartTime) {
+            const patientSelect = document.getElementById('booking-patient-select');
+            const patientId = patientSelect ? patientSelect.value : state.bookingPatientId;
+
+            const success = createAppointment({
+                patientId,
+                doctorId: state.bookingDoctorId,
+                date: state.bookingDate,
+                time: slotStartTime
+            });
+
+            if (success) {
+                renderActiveView();
+            }
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 4: ПРОФИЛЬ ВРАЧА В ЛИЧНОМ КАБИНЕТЕ
+         * =====================================================================
+         */
+        function renderDoctorProfileView() {
+            const doc = state.doctors.find(d => d.id === state.currentUser.entityId);
+            if (!doc) return '';
+            const todayApps = state.appointments.filter(a => a.doctorId === doc.id && a.date === getTodayISO() && a.status !== 'Отменена').length;
+
+            return `
+                <div class="max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
+                        <div class="w-16 h-16 rounded-2xl bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center text-2xl font-bold">
+                            ${escapeHTML(doc.fullName.charAt(0))}
+                        </div>
+                        <div>
+                            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300">Личный кабинет врача</span>
+                            <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">${escapeHTML(doc.fullName)}</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">ID врача: ${escapeHTML(doc.id)}</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <span class="block text-xs text-slate-400">Специальность</span>
+                            <span class="font-semibold text-slate-900 dark:text-white mt-0.5 block">${escapeHTML(doc.specialty)}</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <span class="block text-xs text-slate-400">Номер кабинета</span>
+                            <span class="font-semibold text-slate-900 dark:text-white mt-0.5 block">Кабинет № ${escapeHTML(doc.cabinet)}</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <span class="block text-xs text-slate-400">Логин для входа</span>
+                            <span class="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 block">${escapeHTML(doc.login)}</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <span class="block text-xs text-slate-400">Приёмов на сегодня (${formatDateRU(getTodayISO())})</span>
+                            <span class="font-semibold text-slate-900 dark:text-white mt-0.5 block">${todayApps} из 16 слотов</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 5: УПРАВЛЕНИЕ ВРАЧАМИ (ФТ-1, ФТ-2, Тесты №1, №2, №9)
+         * =====================================================================
+         */
+        function renderDoctorsManagementView() {
+            const isAdmin = state.currentUser.role === 'admin';
+
+            return `
+                <div class="space-y-6">
+                    ${isAdmin ? `
+                        <!-- Форма регистрации врача (ФТ-1, Тесты №1 и №2) -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Регистрация нового врача (ФТ-1)</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Добавление специалиста в расписание и создание учётной записи для личного кабинета врача</p>
+
+                            <form onsubmit="handleAddDoctor(event)" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                <div class="lg:col-span-2">
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">ФИО врача <span class="text-rose-500">*</span></label>
+                                    <input id="doc-fullname" type="text" placeholder="Петров Сергей Иванович" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Специальность <span class="text-rose-500">*</span></label>
+                                    <input id="doc-specialty" type="text" placeholder="Офтальмолог" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Кабинет <span class="text-rose-500">*</span></label>
+                                    <input id="doc-cabinet" type="text" placeholder="208" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Логин (пароль: 1234)</label>
+                                    <input id="doc-login" type="text" placeholder="Авто (doc5...)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-5 flex justify-end pt-1">
+                                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition">
+                                        + Зарегистрировать врача
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    ` : `
+                        <div class="bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-2xl p-4 text-sm text-sky-900 dark:text-sky-200">
+                            Справочник врачей поликлиники. Добавление и удаление врачей доступно пользователю с ролью <strong>Администратор</strong> (ФТ-1, ФТ-2).
+                        </div>
+                    `}
+
+                    <!-- Список врачей -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Список врачей (${state.doctors.length})</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-4">ФИО врача</th>
+                                        <th class="py-3.5 px-4">Специальность</th>
+                                        <th class="py-3.5 px-4">Кабинет</th>
+                                        <th class="py-3.5 px-4">Логин</th>
+                                        <th class="py-3.5 px-4">Активные записи</th>
+                                        ${isAdmin ? '<th class="py-3.5 px-4 text-right">Действия</th>' : ''}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${state.doctors.map(doc => {
+                                        const activeCount = state.appointments.filter(a => a.doctorId === doc.id && a.status === 'Запланирована').length;
+                                        return `
+                                            <tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                                                <td class="py-3.5 px-4 font-semibold text-sm text-slate-900 dark:text-white">${escapeHTML(doc.fullName)}</td>
+                                                <td class="py-3.5 px-4 text-sm text-slate-700 dark:text-slate-300">${escapeHTML(doc.specialty)}</td>
+                                                <td class="py-3.5 px-4 text-sm font-mono text-slate-700 dark:text-slate-300">№ ${escapeHTML(doc.cabinet)}</td>
+                                                <td class="py-3.5 px-4 text-xs font-mono text-slate-500 dark:text-slate-400">${escapeHTML(doc.login || '—')}</td>
+                                                <td class="py-3.5 px-4">
+                                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${activeCount > 0 ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+                                                        ${activeCount}
+                                                    </span>
+                                                </td>
+                                                ${isAdmin ? `
+                                                    <td class="py-3.5 px-4 text-right">
+                                                        <button type="button" onclick="handleDeleteDoctor('${doc.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition">
+                                                            Удалить
+                                                        </button>
+                                                    </td>
+                                                ` : ''}
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function handleAddDoctor(event) {
+            event.preventDefault();
+            const fullName = document.getElementById('doc-fullname').value.trim();
+            const specialty = document.getElementById('doc-specialty').value.trim();
+            const cabinet = document.getElementById('doc-cabinet').value.trim();
+            let login = document.getElementById('doc-login').value.trim();
+
+            // Приёмочный тест №2: пустое поле -> «Заполните все поля»
+            if (!fullName || !specialty || !cabinet) {
+                showToast('Заполните все поля', 'error');
+                return;
+            }
+
+            if (!login) {
+                login = 'doc' + (state.doctors.length + 1) + '_' + Math.floor(10 + Math.random() * 89);
+            }
+
+            const cleanLogin = login.toLowerCase();
+            const loginExists =
+                state.doctors.some(d => (d.login || '').toLowerCase() === cleanLogin) ||
+                state.patients.some(p => (p.login || '').toLowerCase() === cleanLogin) ||
+                state.staffUsers.some(s => (s.login || '').toLowerCase() === cleanLogin);
+
+            if (loginExists) {
+                showToast('Такой логин уже используется в системе. Укажите другой логин.', 'error');
+                return;
+            }
+
+            const passwordHash = await hashPassword('1234');
+            const newDoctor = {
+                id: generateId('doc'),
+                fullName,
+                specialty,
+                cabinet,
+                login,
+                passwordHash
+            };
+
+            state.doctors.push(newDoctor);
+            saveDatabase();
+            showToast(`Врач «${fullName}» успешно зарегистрирован (логин: ${login}, пароль: 1234).`, 'success');
+            renderActiveView();
+        }
+
+        // Удаление врача (ФТ-2, Приёмочный тест №9)
+        function handleDeleteDoctor(doctorId) {
+            const doc = state.doctors.find(d => d.id === doctorId);
+            if (!doc) return;
+
+            const hasActiveAppointments = state.appointments.some(
+                a => a.doctorId === doctorId && a.status === 'Запланирована'
+            );
+
+            if (hasActiveAppointments) {
+                showToast(`Удаление запрещено: у врача «${doc.fullName}» есть активные запланированные записи (ФТ-2, Тест №9).`, 'error');
+                return;
+            }
+
+            showConfirmModal({
+                title: 'Удаление врача из справочника',
+                message: `Вы уверены, что хотите удалить врача «${doc.fullName}» (${doc.specialty}, каб. ${doc.cabinet})?`,
+                confirmText: 'Удалить врача',
+                isDanger: true,
+                onConfirm: () => {
+                    state.doctors = state.doctors.filter(d => d.id !== doctorId);
+                    saveDatabase();
+                    showToast(`Врач «${doc.fullName}» удалён из справочника.`, 'success');
+                    renderActiveView();
+                }
+            });
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 6: УПРАВЛЕНИЕ ПАЦИЕНТАМИ (ФТ-3, ФТ-4, ФТ-9, ФТ-11, Тесты №3, №9)
+         * =====================================================================
+         */
+        function renderPatientsManagementView() {
+            const query = (state.patientSearchQuery || '').trim().toLowerCase();
+            const filteredPatients = query
+                ? state.patients.filter(p => p.fullName.toLowerCase().includes(query) || p.phone.includes(query))
+                : state.patients;
+
+            return `
+                <div class="space-y-6">
+                    <!-- Форма регистрации пациента (ФТ-3, ФТ-9, Тест №3) -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Регистрация нового пациента (ФТ-3)</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Внесение пациента в базу для дальнейшей записи на приём и предоставления доступа в личный кабинет</p>
+
+                        <form onsubmit="handleAddPatientByStaff(event)" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div class="lg:col-span-2">
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">ФИО пациента <span class="text-rose-500">*</span></label>
+                                <input id="staff-pat-fullname" type="text" placeholder="Сидоров Алексей Петрович" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Дата рождения <span class="text-rose-500">*</span></label>
+                                <input id="staff-pat-birthdate" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Телефон <span class="text-rose-500">*</span></label>
+                                <input id="staff-pat-phone" type="tel" oninput="formatPhoneInput(this)" placeholder="+7 (701) 000-00-00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Логин (пароль: 1234)</label>
+                                <input id="staff-pat-login" type="text" placeholder="Авто (pat6...)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                            </div>
+                            <div class="sm:col-span-2 lg:col-span-5 flex justify-end pt-1">
+                                <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+                                    + Зарегистрировать пациента
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Список пациентов с живым поиском по ФИО (ФТ-11) -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">База пациентов (${filteredPatients.length} из ${state.patients.length})</h3>
+                            <div class="relative w-full sm:w-80">
+                                <input type="text" value="${escapeHTML(state.patientSearchQuery)}" oninput="state.patientSearchQuery = this.value; renderPatientsTableBody();" placeholder="Поиск пациента по ФИО или телефону..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-4">ФИО пациента</th>
+                                        <th class="py-3.5 px-4">Дата рождения</th>
+                                        <th class="py-3.5 px-4">Телефон</th>
+                                        <th class="py-3.5 px-4">Логин</th>
+                                        <th class="py-3.5 px-4">Активные записи</th>
+                                        <th class="py-3.5 px-4 text-right">Действия</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="patients-table-body">
+                                    ${buildPatientsRowsHTML(filteredPatients)}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildPatientsRowsHTML(patientsList) {
+            if (patientsList.length === 0) {
+                return `<tr><td colspan="6" class="py-8 text-center text-sm text-slate-500">Пациенты по запросу не найдены.</td></tr>`;
+            }
+            return patientsList.map(pat => {
+                const activeCount = state.appointments.filter(a => a.patientId === pat.id && a.status === 'Запланирована').length;
+                return `
+                    <tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-3.5 px-4 font-semibold text-sm text-slate-900 dark:text-white">${escapeHTML(pat.fullName)}</td>
+                        <td class="py-3.5 px-4 text-sm text-slate-700 dark:text-slate-300">${formatDateRU(pat.birthDate)}</td>
+                        <td class="py-3.5 px-4 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">${escapeHTML(pat.phone)}</td>
+                        <td class="py-3.5 px-4 text-xs font-mono text-slate-500 dark:text-slate-400">${escapeHTML(pat.login || '—')}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${activeCount > 0 ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+                                ${activeCount}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <button type="button" onclick="handleDeletePatient('${pat.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition">
+                                Удалить
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderPatientsTableBody() {
+            const tbody = document.getElementById('patients-table-body');
+            if (!tbody) return;
+            const query = (state.patientSearchQuery || '').trim().toLowerCase();
+            const filtered = query
+                ? state.patients.filter(p => p.fullName.toLowerCase().includes(query) || p.phone.includes(query))
+                : state.patients;
+            tbody.innerHTML = buildPatientsRowsHTML(filtered);
+        }
+
+        async function handleAddPatientByStaff(event) {
+            event.preventDefault();
+            const fullName = document.getElementById('staff-pat-fullname').value.trim();
+            const birthDate = document.getElementById('staff-pat-birthdate').value;
+            const phone = document.getElementById('staff-pat-phone').value.trim();
+            let login = document.getElementById('staff-pat-login').value.trim();
+
+            if (!fullName || !birthDate || !phone) {
+                showToast('Заполните все поля', 'error');
+                return;
+            }
+            if (birthDate > getTodayISO()) {
+                showToast('Дата рождения не может быть в будущем (Приёмочный тест №3).', 'error');
+                return;
+            }
+            if (!isValidPhone(phone)) {
+                showToast('Некорректный формат телефона (введите минимум 10 цифр).', 'error');
+                return;
+            }
+
+            if (!login) {
+                login = 'pat' + (state.patients.length + 1) + '_' + Math.floor(10 + Math.random() * 89);
+            }
+
+            const cleanLogin = login.toLowerCase();
+            const loginExists =
+                state.patients.some(p => (p.login || '').toLowerCase() === cleanLogin) ||
+                state.doctors.some(d => (d.login || '').toLowerCase() === cleanLogin) ||
+                state.staffUsers.some(s => (s.login || '').toLowerCase() === cleanLogin);
+
+            if (loginExists) {
+                showToast('Указанный логин уже занят. Выберите другой логин.', 'error');
+                return;
+            }
+
+            const passwordHash = await hashPassword('1234');
+            const newPatient = {
+                id: generateId('pat'),
+                fullName,
+                birthDate,
+                phone,
+                login,
+                passwordHash
+            };
+
+            state.patients.push(newPatient);
+            saveDatabase();
+            showToast(`Пациент «${fullName}» зарегистрирован (логин: ${login}, пароль: 1234).`, 'success');
+            renderActiveView();
+        }
+
+        // Удаление пациента (ФТ-4, Приёмочный тест №9)
+        function handleDeletePatient(patientId) {
+            const pat = state.patients.find(p => p.id === patientId);
+            if (!pat) return;
+
+            const hasActiveAppointments = state.appointments.some(
+                a => a.patientId === patientId && a.status === 'Запланирована'
+            );
+
+            if (hasActiveAppointments) {
+                showToast(`Удаление запрещено: у пациента «${pat.fullName}» есть активные запланированные записи (ФТ-4, Тест №9).`, 'error');
+                return;
+            }
+
+            showConfirmModal({
+                title: 'Удаление пациента',
+                message: `Вы уверены, что хотите удалить пациента «${pat.fullName}» из базы?`,
+                confirmText: 'Удалить пациента',
+                isDanger: true,
+                onConfirm: () => {
+                    state.patients = state.patients.filter(p => p.id !== patientId);
+                    saveDatabase();
+                    showToast(`Пациент «${pat.fullName}» удалён.`, 'success');
+                    renderActiveView();
+                }
+            });
+        }
+
+        /**
+         * =====================================================================
+         * ПРЕДСТАВЛЕНИЕ 7: АДМИНИСТРИРОВАНИЕ И РЕЗЕРВНОЕ КОПИРОВАНИЕ (п. 3.2, 4.2, 4.6 ТЗ)
+         * =====================================================================
+         */
+        function renderAdminSystemView() {
+            const allAccounts = [
+                ...state.staffUsers.map(s => ({ role: s.role === 'admin' ? 'Администратор' : 'Регистратор', name: s.fullName, login: s.login, hash: s.passwordHash })),
+                ...state.doctors.map(d => ({ role: 'Врач', name: d.fullName, login: d.login, hash: d.passwordHash })),
+                ...state.patients.map(p => ({ role: 'Пациент', name: p.fullName, login: p.login, hash: p.passwordHash }))
+            ];
+
+            return `
+                <div class="space-y-6">
+                    <!-- Модуль резервного копирования и восстановления данных (п. 4.2 ТЗ) -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Резервное копирование и целостность данных (п. 4.2 ТЗ)</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                            Экспорт полной резервной копии базы данных («Врачи», «Пациенты», «Записи на приём», «Пользователи») в формат JSON, восстановление из файла и сброс к эталонному демо-состоянию.
+                        </p>
+
+                        <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Экспорт JSON -->
+                            <div class="p-4 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/60 flex flex-col justify-between">
+                                <div>
+                                    <h3 class="font-bold text-sm text-sky-900 dark:text-sky-200">1. Создать резервную копию</h3>
+                                    <p class="text-xs text-sky-700 dark:text-sky-300/80 mt-1">Скачать актуальный снимок базы данных в формате JSON (UTF-8).</p>
+                                </div>
+                                <button type="button" onclick="exportBackupJSON()" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
+                                    Скачать бэкап (.json)
+                                </button>
+                            </div>
+
+                            <!-- Импорт JSON -->
+                            <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 flex flex-col justify-between">
+                                <div>
+                                    <h3 class="font-bold text-sm text-emerald-900 dark:text-emerald-200">2. Восстановить из копии</h3>
+                                    <p class="text-xs text-emerald-700 dark:text-emerald-300/80 mt-1">Загрузить ранее сохранённый файл резервной копии JSON.</p>
+                                </div>
+                                <label class="mt-4 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold text-center shadow-sm cursor-pointer transition block">
+                                    Выбрать файл (.json)
+                                    <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                                </label>
+                            </div>
+
+                            <!-- Сброс к демо-данным -->
+                            <div class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 flex flex-col justify-between">
+                                <div>
+                                    <h3 class="font-bold text-sm text-amber-900 dark:text-amber-200">3. Сброс демо-базы</h3>
+                                    <p class="text-xs text-amber-700 dark:text-amber-300/80 mt-1">Восстановить исходный набор врачей, пациентов и записей для тестирования.</p>
+                                </div>
+                                <button type="button" onclick="resetDemoDatabase()" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
+                                    Сбросить к демо-данным
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Реестр учётных записей и хешей паролей (п. 4.6 ТЗ) -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 dark:border-slate-800">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Реестр учётных записей и разграничение ролей (п. 4.6 ТЗ)</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Пароли хранятся исключительно в виде криптографического хеша (SHA-256)</p>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3 px-4">Роль</th>
+                                        <th class="py-3 px-4">Пользователь</th>
+                                        <th class="py-3 px-4">Логин</th>
+                                        <th class="py-3 px-4">Хеш пароля (SHA-256)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${allAccounts.map(acc => `
+                                        <tr class="border-b border-slate-100 dark:border-slate-800/80 text-sm">
+                                            <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">${escapeHTML(acc.role)}</td>
+                                            <td class="py-3 px-4 text-slate-700 dark:text-slate-300">${escapeHTML(acc.name)}</td>
+                                            <td class="py-3 px-4 font-mono text-xs text-sky-700 dark:text-sky-400">${escapeHTML(acc.login)}</td>
+                                            <td class="py-3 px-4 font-mono text-xs text-slate-400 truncate max-w-xs" title="${escapeHTML(acc.hash)}">${escapeHTML((acc.hash || '').substring(0, 28))}...</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                system: 'МедПриём (ТЗ.06130100.П-25-73б.12.12.26)',
+                exportedAt: new Date().toISOString(),
+                doctors: state.doctors,
+                patients: state.patients,
+                appointments: state.appointments,
+                staffUsers: state.staffUsers
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `medpriem_backup_${getTodayISO()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия базы данных успешно экспортирована в JSON.', 'success');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.doctors) || !Array.isArray(parsed.patients) || !Array.isArray(parsed.appointments)) {
+                        throw new Error('Неверная структура файла резервной копии.');
+                    }
+                    state.doctors = parsed.doctors;
+                    state.patients = parsed.patients;
+                    state.appointments = parsed.appointments;
+                    if (Array.isArray(parsed.staffUsers) && parsed.staffUsers.length > 0) {
+                        state.staffUsers = parsed.staffUsers;
+                    }
+                    saveDatabase();
+                    showToast('База данных успешно восстановлена из резервной копии.', 'success');
+                    renderActiveView();
+                } catch (err) {
+                    showToast('Ошибка восстановления: повреждён или некорректен файл JSON.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function resetDemoDatabase() {
+            showConfirmModal({
+                title: 'Сброс базы данных к демо-данным',
+                message: 'Все текущие изменения будут заменены исходными демонстрационными данными. Продолжить?',
+                confirmText: 'Сбросить данные',
+                isDanger: true,
+                onConfirm: async () => {
+                    await seedInitialData();
+                    await loadDatabase();
+                    showToast('База данных восстановлена до исходного демо-состояния.', 'success');
+                    renderActiveView();
+                }
+            });
+        }
+
+        /**
+         * ТОЧКА ВХОДА ПРИ ЗАГРУЗКЕ СТРАНИЦЫ (Приёмочный тест №10)
+         */
+        window.addEventListener('DOMContentLoaded', async () => {
+            initTheme();
+            await loadDatabase();
+
+            // Восстановление активной сессии при перезагрузке страницы (Тест №10)
+            const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+            if (savedSession) {
+                try {
+                    const parsedUser = JSON.parse(savedSession);
+                    if (parsedUser && parsedUser.role === 'patient') {
+                        // Вход пациентов отключён: старая пациентская сессия недействительна
+                        localStorage.removeItem(STORAGE_KEYS.SESSION);
+                    } else if (parsedUser && parsedUser.role && parsedUser.id) {
+                        state.currentUser = parsedUser;
+                        const today = getTodayISO();
+                        state.selectedScheduleDate = today;
+                        state.bookingDate = today;
+                        if (parsedUser.role === 'doctor') {
+                            state.selectedScheduleDoctorId = parsedUser.entityId;
+                            state.activeTab = 'doctor-schedule';
+                        } else {
+                            state.selectedScheduleDoctorId = state.doctors[0]?.id || '';
+                            state.bookingDoctorId = state.doctors[0]?.id || '';
+                            state.bookingPatientId = state.patients[0]?.id || '';
+                            state.activeTab = 'schedule';
+                        }
+
+                        document.getElementById('auth-screen').classList.add('hidden');
+                        document.getElementById('app-screen').classList.remove('hidden');
+                        startInactivityWatcher();
+                        renderAppShell();
+                        return;
+                    }
+                } catch (e) {
+                    localStorage.removeItem(STORAGE_KEYS.SESSION);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
